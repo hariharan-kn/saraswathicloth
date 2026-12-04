@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saraswathi Cloth — Handloom, silk & cotton from the South</title>
+  <meta name="description" content="Saraswathi Cloth: Kanchipuram silks, Kerala kasavu, Chettinad cottons, veshtis and festive wear. Save your favourites into your own collections.">
+  <meta name="theme-color" content="#fbf4e8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23a3302a'/%3E%3Cpath fill='%23fff' d='M16 5.5c3.2 4 3.4 10 0 15.5-3.4-5.5-3.2-11.5 0-15.5zM16 21c-5.2-.8-8.6-4.6-9-9.6 4 .9 7.4 4.4 9 9.6zM16 21c5.2-.8 8.6-4.6 9-9.6-4 .9-7.4 4.4-9 9.6z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Manrope:wght@400..800&family=Noto+Serif+Malayalam:wght@500&family=Noto+Serif+Tamil:wght@500&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" aria-roledescription="carousel" aria-label="Offers and new arrivals">
+      <div class="container hero-grid">
+        <div class="hero-copy" id="hs-copy" aria-live="polite">
+          <div class="hs-skel"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
+        </div>
+
+        <div class="hero-art" id="hero-art">
+          <svg class="ring" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <circle cx="200" cy="200" r="190" stroke-dasharray="2 8" stroke-linecap="round"/>
+            <circle cx="200" cy="200" r="150"/>
+            <path d="M200 50 Q260 200 200 350 Q140 200 200 50Z M50 200 Q200 140 350 200 Q200 260 50 200Z"/>
+          </svg>
+          <div class="hs-stack" id="hs-stack"><div class="hs-card skeleton" data-pos="active"></div></div>
+          <div class="float-chip f1" id="hs-chip" hidden></div>
+          <div class="hs-nav" id="hs-nav" hidden>
+            <button type="button" class="icon-btn" data-hs="prev" aria-label="Previous piece"><span data-icon="back"></span></button>
+            <div class="hs-dots" role="tablist" aria-label="Choose a piece"></div>
+            <p class="hs-swipe-hint" aria-hidden="true">← Swipe →</p>
+            <button type="button" class="icon-btn" data-hs="next" aria-label="Next piece"><span data-icon="arrow"></span></button>
+          </div>
+        </div>
+      </div>
+      <svg class="kolam-line" viewBox="0 0 1200 28" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <path d="M0 14 Q15 0 30 14 T60 14 T90 14 T120 14 T150 14 T180 14 T210 14 T240 14 T270 14 T300 14 T330 14 T360 14 T390 14 T420 14 T450 14 T480 14 T510 14 T540 14 T570 14 T600 14 T630 14 T660 14 T690 14 T720 14 T750 14 T780 14 T810 14 T840 14 T870 14 T900 14 T930 14 T960 14 T990 14 T1020 14 T1050 14 T1080 14 T1110 14 T1140 14 T1170 14 T1200 14"/>
+      </svg>
+    </section>
+
+    <!-- CATEGORIES -->
+    <section class="section band" aria-labelledby="cats-title">
+      <div class="container">
+        <div class="section-head">
+          <div><span class="eyebrow">Shop by weave</span><h2 id="cats-title">Find your drape</h2></div>
+        </div>
+        <div class="cats" id="cats"></div>
+      </div>
+    </section>
+
+    <!-- COLLECTION -->
+    <section class="section" id="collection" aria-labelledby="col-title">
+      <div class="container">
+        <div class="section-head">
+          <div><span class="eyebrow">The collection</span><h2 id="col-title">On our shelves</h2><p>Filter by weave, occasion and budget. Tap the heart to save what you love, or add it to your cart.</p></div>
+        </div>
+
+        <div class="shop">
+          <aside class="filters" id="filters" aria-label="Filters">
+            <div class="filters-head"><h3>Filters</h3><button class="link-btn" id="clear-all" type="button">Clear all</button></div>
+            <div class="f-group"><label class="check" data-facet="inStock" data-key=""><input type="checkbox" id="f-stock">In stock only<span class="count"></span></label></div>
+            <div class="f-group" id="f-offers-group" hidden><h4>Offers</h4><div class="chips" id="f-offers" role="radiogroup" aria-label="Offers"></div></div>
+            <div class="f-group"><h4>Category</h4><div id="f-cat"></div></div>
+            <div class="f-group"><h4>For</h4><div class="chips" id="f-for"></div></div>
+            <div class="f-group"><h4>Price range</h4>
+              <div class="range" id="f-range"><div class="range-track"></div><div class="range-fill"></div>
+                <input type="range" id="min" aria-label="Minimum price"><input type="range" id="max" aria-label="Maximum price"></div>
+              <div class="range-vals"><span id="min-v"></span><span id="max-v"></span></div>
+            </div>
+            <div class="f-group"><h4>Tags</h4><div class="chips" id="f-tags"></div></div>
+            <div class="filters-apply"><button class="btn btn-primary" id="apply" type="button">Show results</button></div>
+          </aside>
+          <div class="scrim" id="scrim"></div>
+
+          <div>
+            <div class="toolbar">
+              <button class="btn filter-toggle" id="filter-toggle" type="button"><span data-icon="sliders"></span> Filters <span class="badge" id="f-badge" hidden></span></button>
+              <label class="search-pill"><span data-icon="search"></span><span class="sr-only">Search the collection</span>
+                <input id="q" type="search" placeholder="Search by name, weave, colour or #tag" autocomplete="off"></label>
+              <label class="sr-only" for="sort">Sort by</label>
+              <select class="select" id="sort">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="price_asc">Price: low to high</option>
+                <option value="price_desc">Price: high to low</option>
+                <option value="popular">Most saved</option>
+              </select>
+            </div>
+            <div class="offer-banner" id="offer-banner" hidden></div>
+            <div class="active-row" id="active-row" aria-live="polite"></div>
+            <div class="grid" id="grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STORY -->
+    <section class="section band story" id="story">
+      <div class="container story-grid">
+        <div class="story-art" aria-hidden="true">
+          <svg viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <g opacity=".9">
+              <circle cx="200" cy="200" r="180" stroke-dasharray="1 9" stroke-width="3"/>
+              <path d="M200 40 Q300 200 200 360 Q100 200 200 40Z"/>
+              <path d="M40 200 Q200 100 360 200 Q200 300 40 200Z"/>
+              <path d="M87 87 Q250 150 313 313 Q150 250 87 87Z" opacity=".5"/>
+              <path d="M313 87 Q250 250 87 313 Q150 150 313 87Z" opacity=".5"/>
+              <circle cx="200" cy="200" r="46"/>
+              <circle cx="200" cy="200" r="20" fill="currentColor" fill-opacity=".1"/>
+            </g>
+            <g stroke-width="5" opacity=".8">
+              <circle cx="200" cy="120" r=".5"/><circle cx="200" cy="280" r=".5"/><circle cx="120" cy="200" r=".5"/><circle cx="280" cy="200" r=".5"/>
+              <circle cx="143" cy="143" r=".5"/><circle cx="257" cy="257" r=".5"/><circle cx="257" cy="143" r=".5"/><circle cx="143" cy="257" r=".5"/>
+            </g>
+          </svg>
+        </div>
+        <div>
+          <span class="eyebrow">Our story</span>
+          <h2>A family cloth shop, named for the goddess of art.</h2>
+          <p>Saraswathi Cloth began with a simple idea: the best fabrics are the ones with a story — the weaver in Kanchipuram counting threads for a temple border, the looms of Balaramapuram turning out kasavu for Onam, the Chettinad checks your grandmother still swears by.</p>
+          <p>Browse at your own pace and save what catches your eye into collections — <i>“Sister's wedding”</i>, <i>“Office cottons”</i>, <i>“Pongal 2027”</i>. When you're ready, place an order: there's no online payment — we'll message you on WhatsApp to confirm, or you can come and feel the fabric in person.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head"><div><span class="eyebrow">How it works</span><h2>Browse. Save. Order.</h2></div></div>
+        <div class="steps">
+          <div class="step"><div class="step-n" data-icon="search"></div><h3>Browse the shelves</h3><p>Filter by weave, occasion, tag and price — or sort by what's newest.</p></div>
+          <div class="step"><div class="step-n" data-icon="heart"></div><h3>Save & organise</h3><p>Sign in with Google, tap the heart on your favourites and sort them into collections.</p></div>
+          <div class="step"><div class="step-n" data-icon="bag"></div><h3>Order or visit</h3><p>Add to cart and purchase with your WhatsApp number and address — we'll confirm with you. Or show your saved collection at the counter.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" id="visit">
+    <div class="container footer-grid">
+      <div>
+        <a class="brand" href="/"><span class="brand-mark" data-icon="lotus"></span><span class="brand-text"><b style="color:#fbf4e8">Saraswathi Cloth</b><small class="script">சரஸ்வதி · സരസ്വതി</small></span></a>
+        <p style="margin-top:16px;max-width:320px">Handloom silks, cottons and festive wear from Tamil Nadu and Kerala.</p>
+      </div>
+      <div><h4>Contact us</h4>
+        <a class="contact-line" href="mailto:saraswathicloth@gmail.com"><span data-icon="mail"></span>saraswathicloth@gmail.com</a>
+        <a class="contact-line" href="tel:+919446437399"><span data-icon="phone"></span>094464 37399</a>
+        <a class="contact-line" href="https://www.google.com/maps/search/?api=1&amp;query=Pollachi+Road%2C+Kozhinjampara%2C+Palakkad%2C+Kerala+678555" target="_blank" rel="noopener"><span data-icon="pin"></span><span>Pollachi Road, Kozhinjampara,<br>Palakkad, Kerala 678555</span></a>
+      </div>
+      <div><h4>Hours</h4><p>Mon – Sat · 9am – 8pm</p><p>Sunday · 9am – 1pm</p></div>
+      <div><h4>Explore</h4><a href="/#collection">Collection</a><a href="/saved">Saved</a><a href="/cart">Cart & orders</a></div>
+    </div>
+    <div class="container footer-bottom"><span>© <span id="year"></span> Saraswathi Cloth</span><span>Order online · we confirm on WhatsApp · no online payment</span></div>
+  </footer>
+
+  <script type="module" src="/js/home.js"></script>
+</body>
+</html>
