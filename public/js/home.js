@@ -278,7 +278,7 @@ async function renderHero() {
       drag.active = true;
       hero.paused = true;
       art.classList.add('dragging');
-      art.setPointerCapture?.(e.pointerId);
+      try { art.setPointerCapture(e.pointerId); } catch { /* pointer already gone — dragging still works */ }
     }
     drag.dx = dx;
     const f = front();

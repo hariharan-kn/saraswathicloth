@@ -31,12 +31,16 @@ seedIfEmpty();
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '8mb' }));
+const UPLOAD_PATH = '/api/admin/upload';
+const smallJson = express.json({ limit: '100kb' });
+app.use((req, res, next) => (req.path === UPLOAD_PATH ? next() : smallJson(req, res, next)));
 
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     'Content-Security-Policy': [
       "default-src 'self'",
       "img-src 'self' https: data: blob:",
@@ -48,8 +52,28 @@ app.use((req, res, next) => {
       "form-action 'self' https://accounts.google.com",
     ].join('; '),
   });
+  if (BASE_URL.startsWith('https://')) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (req.path.startsWith('/api/') || req.path.startsWith('/auth/')) res.set('Cache-Control', 'no-store');
   next();
 });
+
+// ---------- rate limiting (in memory; fine for a single small server) ----------
+const hits = new Map();
+setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (v.reset < now) hits.delete(k); }, 60_000).unref();
+function rateLimit(name, { max, windowMs, key = (req) => req.ip, message = 'Too many requests — please wait a little and try again.' }) {
+  return (req, res, next) => {
+    const k = `${name}:${key(req)}`;
+    const now = Date.now();
+    let h = hits.get(k);
+    if (!h || h.reset < now) { h = { n: 0, reset: now + windowMs }; hits.set(k, h); }
+    if (++h.n > max) {
+      res.set('Retry-After', String(Math.ceil((h.reset - now) / 1000)));
+      return res.status(429).json({ error: message });
+    }
+    next();
+  };
+}
+const byUser = (req) => (req.user ? `u${req.user.id}` : req.ip);
 
 // ---------- helpers ----------
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -106,6 +130,10 @@ app.use((req, _res, next) => {
 });
 
 // CSRF guard: state-changing API calls must come from our own scripts (custom header + same-origin).
+app.use('/api', (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : apiWriteLimit(req, res, next)));
+const apiWriteLimit = rateLimit('api-write', { max: 120, windowMs: 60_000 });
+app.use('/auth', rateLimit('auth', { max: 30, windowMs: 10 * 60_000, message: 'Too many sign-in attempts — please wait a few minutes.' }));
+
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
   if (req.get('x-requested-with') !== 'saraswathi') return res.status(403).json({ error: 'Request blocked' });
@@ -567,7 +595,11 @@ async function notifyOwner(o) {
   }
 }
 
-app.post('/api/orders', requireUser, (req, res) => {
+const orderLimit = [
+  rateLimit('orders-hour', { max: 5, windowMs: 60 * 60_000, key: byUser, message: 'You have placed several orders recently — please wait a while, or message us on WhatsApp.' }),
+  rateLimit('orders-day', { max: 15, windowMs: 24 * 60 * 60_000, key: byUser, message: 'Daily order limit reached — please message us on WhatsApp.' }),
+];
+app.post('/api/orders', requireUser, ...orderLimit, (req, res) => {
   const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
   const whatsapp = normaliseWhatsApp(req.body?.whatsapp);
   const address = String(req.body?.address || '').trim().slice(0, 600);
@@ -844,11 +876,18 @@ app.delete('/api/admin/offers/:oid', requireUser, requireAdmin, requireOffer, (r
   res.json({ ok: true });
 });
 
-app.post('/api/admin/upload', requireUser, requireAdmin, (req, res) => {
+const IMAGE_MAGIC = {
+  png: (b) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  jpeg: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  gif: (b) => b.length > 6 && b.toString('ascii', 0, 4) === 'GIF8',
+  webp: (b) => b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP',
+};
+app.post(UPLOAD_PATH, requireUser, requireAdmin, rateLimit('upload', { max: 60, windowMs: 60 * 60_000, key: byUser }), express.json({ limit: '8mb' }), (req, res) => {
   const m = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.dataUrl || ''));
   if (!m) return res.status(400).json({ error: 'Upload a PNG, JPG, WEBP or GIF image' });
   const buf = Buffer.from(m[2], 'base64');
   if (buf.length > 6 * 1024 * 1024) return res.status(400).json({ error: 'Image must be under 6 MB' });
+  if (!IMAGE_MAGIC[m[1]](buf)) return res.status(400).json({ error: 'That file is not a valid image' });
   const file = `${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
   res.status(201).json({ url: `/uploads/${file}` });

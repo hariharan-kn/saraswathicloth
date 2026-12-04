@@ -69,3 +69,12 @@ The site runs as one Docker container with a persistent volume for the database 
 7. Open the site and sign in with an admin Gmail. Health check: `https://<your-domain>/healthz`.
 
 Free-plan notes: the app sleeps after ~5–10 idle minutes (first visit then takes a few seconds), the volume is 0.5 GB, and there's a brief pause on each redeploy. Hobby ($5/month) keeps it awake and allows a custom domain.
+
+## Security notes
+
+- Google sign-in only (OAuth state check); session tokens are random and stored hashed; cookies are HttpOnly, SameSite=Lax and Secure on https.
+- State-changing API calls require a custom header and same-origin `Origin` (CSRF protection).
+- All user/admin text is escaped before rendering; strict Content-Security-Policy (`script-src 'self'`), `frame-ancestors 'none'`, HSTS on https, `Cache-Control: no-store` on API/auth responses.
+- Request bodies are limited to 100 KB, except admin photo uploads (8 MB, parsed only after the admin check). Uploads must really be PNG/JPEG/WEBP/GIF (checked by file signature).
+- Rate limits (per server instance, in memory): 120 writes/min per IP, 30 sign-in requests/10 min per IP, 5 orders/hour and 15/day per shopper, 60 photo uploads/hour per admin.
+- Secrets live only in `.env` / host variables — never commit them. If a key is ever shared, rotate it.
