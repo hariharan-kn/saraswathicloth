@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, tx, seedIfEmpty, DATA_DIR } from './db.js';
+import { db, tx, seedIfEmpty, DATA_DIR, STORAGE_TEMPORARY } from './db.js';
 import { garmentSvg, ART_KINDS } from './art.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -751,6 +751,7 @@ app.get('/api/admin/stats', requireUser, requireAdmin, (_req, res) => {
     whatsappAlerts: notifyReady() ? NOTIFY.provider : null,
     saves: n('SELECT COUNT(*) AS n FROM saves'),
     collections: n('SELECT COUNT(*) AS n FROM collections'),
+    storageTemporary: STORAGE_TEMPORARY,
   });
 });
 
@@ -1019,4 +1020,6 @@ app.listen(PORT, () => {
   console.log(GOOGLE_ENABLED ? `Google sign-in: enabled (redirect URI ${REDIRECT_URI})` : 'Google sign-in: NOT configured — set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env');
   if (DEV_LOGIN) console.log('Developer test sign-in is ON at /auth/dev (DEV_LOGIN=1)');
   console.log(`Admins: ${ADMIN_EMAILS.join(', ') || '(none — set ADMIN_EMAILS)'}`);
+  console.log(`Data folder: ${DATA_DIR}`);
+  if (STORAGE_TEMPORARY) console.warn('WARNING: no Railway volume is attached. Orders, carts, accounts and photos will be WIPED on every redeploy. Attach a volume to this service (any mount path works).');
 });

@@ -3,8 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Where the database and uploaded photos live. On Railway this is the mounted storage disk.
-export const DATA_DIR = process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
+// Where the database and uploaded photos live. On Railway, use the attached volume wherever it is
+// mounted (Railway sets RAILWAY_VOLUME_MOUNT_PATH), so a different mount path can't silently lose data.
+const RAILWAY_VOLUME = process.env.RAILWAY_VOLUME_MOUNT_PATH || '';
+export const DATA_DIR = RAILWAY_VOLUME || process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
+// On Railway without a volume, everything is wiped on each redeploy.
+export const STORAGE_TEMPORARY = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID) && !RAILWAY_VOLUME;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 export const db = new DatabaseSync(path.join(DATA_DIR, 'store.db'));

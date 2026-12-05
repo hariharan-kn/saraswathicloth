@@ -746,6 +746,8 @@ a.order:hover { border-color: var(--gold); transform: translateY(-1px); }
 .alert-banner.on { background: #eef3e6; border-color: #cddcbc; }
 .alert-banner .i { width: 20px; height: 20px; color: #1f8f4e; }
 .alert-banner .btn { margin-left: auto; }
+.alert-banner.danger { background: #fbeae6; border-color: #eab9ad; color: #7a2a1a; }
+.alert-banner.danger .i { color: #b3412a; }
 @media (max-width: 880px) {
   .od-actions { margin-left: 0; width: 100%; }
 }

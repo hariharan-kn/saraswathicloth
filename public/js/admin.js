@@ -41,6 +41,10 @@ async function loadStats() {
     const s = await api('/api/admin/stats');
     app.querySelector('#stats').innerHTML = [['newOrders', 'New orders'], ['liveOffers', 'Live offers'], ['products', 'Products'], ['outOfStock', 'Out of stock'], ['users', 'Shoppers']]
       .map(([k, l]) => `<div class="stat"><b>${s[k]}</b><span>${l}</span></div>`).join('');
+    let warn = app.querySelector('#storage-warn');
+    if (s.storageTemporary && !warn) {
+      app.querySelector('#stats').insertAdjacentHTML('beforebegin', `<div class="alert-banner danger" id="storage-warn">${icons.store}<span><b>Data isn't being saved permanently.</b> No storage volume is attached on Railway, so orders, carts, accounts and photos are wiped on every redeploy. Attach a volume to this service.</span></div>`);
+    } else if (!s.storageTemporary && warn) warn.remove();
     const badge = app.querySelector('[data-new-count]');
     if (badge) { badge.textContent = s.newOrders; badge.hidden = !s.newOrders; }
     const wa = app.querySelector('#wa-banner');
