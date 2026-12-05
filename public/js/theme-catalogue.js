@@ -2,7 +2,7 @@
 // Each theme is a small greeting widget plus an optional light animation in the home hero.
 //   when:  usual start [month, day] — or a rule — used to sort by "coming up" (approximate for lunar festivals)
 //   days:  roughly how long the occasion/season lasts, so "in season now" can be shown
-//   fx:    hero animation — shape, colours, motion (fall | rise | twinkle | drift)
+// The hero animation for each theme lives in themes.js (SCENES).
 
 const ring = (n, el, cx = 24, cy = 24) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${(360 / n) * i} ${cx} ${cy})">${el}</g>`).join('');
 const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
@@ -38,58 +38,39 @@ const ICONS = {
   autumn: svg(`<g class="t-sway"><path d="M24 4l3 8 6-3-1.6 8 7.6-1.4-3.6 6.4 5.6 2-8.6 6 1.6 3.6-8.4-1.6L24 44l-1.6-12.4-8.4 1.6 1.6-3.6-8.6-6 5.6-2-3.6-6.4 7.6 1.4L15 9l6 3z" fill="#d6651f"/><path d="M24 14v30" stroke="#8a3d1a" stroke-width="1.4"/></g>`),
 };
 
-// Small particle shapes for the hero animation (12×12).
-export const PARTICLES = {
-  flame: '<path d="M6 1c2.4 3 3 5 3 6.4a3 3 0 0 1-6 0C3 6 3.6 4 6 1z"/>',
-  star: '<path d="M6 0l1.4 4.6L12 6l-4.6 1.4L6 12l-1.4-4.6L0 6l4.6-1.4z"/>',
-  snow: '<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M6 1v10M1.7 3.5l8.6 5M1.7 8.5l8.6-5"/></g>',
-  petal: '<path d="M6 0c3 3 3 9 0 12-3-3-3-9 0-12z"/>',
-  leaf: '<path d="M1 11C1 5 5 1 11 1c0 6-4 10-10 10z"/>',
-  drop: '<path d="M6 1c2.6 3.6 3.6 5.4 3.6 7a3.6 3.6 0 0 1-7.2 0c0-1.6 1-3.4 3.6-7z"/>',
-  confetti: '<rect x="3" y="1" width="6" height="10" rx="1"/>',
-  dot: '<circle cx="6" cy="6" r="5.5"/>',
-  heart: '<path d="M6 11S0 7.4 0 3.6C0 1.6 1.5.4 3 .4c1.3 0 2.4.8 3 1.8C6.6 1.2 7.7.4 9 .4c1.5 0 3 1.2 3 3.2C12 7.4 6 11 6 11z"/>',
-  balloon: '<ellipse cx="6" cy="4.6" rx="4" ry="4.6"/><path d="M6 9.4V12" stroke="currentColor" stroke-width=".6"/>',
-  kite: '<path d="M6 0l5 5-5 7-5-7z"/>',
-  bat: '<path d="M6 4c.6-1 1.4-1 2 0 1-1.6 3-2 4-1-1.6.4-2 2-2 3.4-1-.8-2-.6-2.6.4C6.8 7.4 6 8 6 8s-.8-.6-1.4-1.2C4 5.8 3 5.6 2 6.4 2 5 1.6 3.4 0 3c1-1 3-.6 4 1 .6-1 1.4-1 2 0z"/>',
-  ball: '<circle cx="6" cy="6" r="5.4"/><path d="M2.6 2.6c2 1.4 4.8 4.4 6.8 6.8" stroke="#fff" stroke-width=".7" stroke-dasharray="1 1" fill="none"/>',
-  football: '<circle cx="6" cy="6" r="5.4" fill="#fff" stroke="currentColor" stroke-width=".9"/><path d="M6 3.6l2.2 1.6-.8 2.6H4.6l-.8-2.6z"/>',
-};
-
-const T = (id, name, type, when, days, greeting, line, icon, fx, keywords = '') => ({ id, name, type, when, days, greeting, line, icon: ICONS[icon || id], fx, keywords });
-const fx = (shape, colors, motion, count = 14) => ({ shape, colors, motion, count });
+const T = (id, name, type, when, days, greeting, line, icon, keywords = '') => ({ id, name, type, when, days, greeting, line, icon: ICONS[icon || id], keywords });
 
 export const THEME_TYPES = { festival: 'Festivals', sport: 'Sports', day: 'Special days', season: 'Seasons' };
 
 export const THEMES = [
-  T('diwali', 'Diwali', 'festival', { m: 10, d: 29, label: 'Oct–Nov' }, 5, 'Happy Diwali', 'May your home glow with light and joy.', 0, fx('flame', ['#f4b23c', '#e8772e'], 'rise'), 'deepavali lights diya lamp'),
-  T('karthigai', 'Karthigai Deepam', 'festival', { m: 11, d: 25, label: 'Nov–Dec' }, 3, 'Happy Karthigai Deepam', 'May rows of lamps light up your home.', 0, fx('flame', ['#f4b23c', '#e8a21f'], 'rise', 12), 'karthikai deepam thiruvannamalai lamp agal'),
-  T('pongal', 'Pongal', 'festival', { m: 1, d: 14, label: 'Mid-January' }, 4, 'Happy Pongal', 'Pongalo Pongal! A sweet, plentiful harvest to you.', 0, fx('dot', ['#f4b23c', '#e8772e', '#a3302a', '#4f7a3a'], 'twinkle', 16), 'thai pongal sankranti harvest kolam sugarcane'),
-  T('onam', 'Onam', 'festival', { m: 9, d: 1, label: 'Aug–Sep' }, 10, 'Happy Onam', 'Onashamsakal from all of us.', 0, fx('petal', ['#f4b23c', '#e8772e', '#a3302a', '#fff1c9'], 'fall'), 'thiruvonam pookalam kerala athapookalam'),
-  T('vishu', 'Vishu', 'festival', { m: 4, d: 14, label: 'Apr 14–15' }, 2, 'Happy Vishu', 'A golden, prosperous year ahead.', 0, fx('petal', ['#f4c400', '#ffd84a'], 'fall'), 'kani konna kerala new year'),
-  T('christmas', 'Christmas', 'festival', { m: 12, d: 25, label: 'Dec 25' }, 7, 'Merry Christmas', 'Warm wishes for a joyful season.', 0, fx('snow', ['#a9bfd1', '#c6d4e0'], 'fall'), 'xmas santa tree snow'),
-  T('newyear', 'New Year', 'festival', { m: 1, d: 1, label: 'Jan 1' }, 3, 'Happy New Year', 'Wishing you a bright year ahead.', 0, fx('confetti', ['#a3302a', '#d9a441', '#4f7a3a', '#e8772e'], 'fall', 18), 'new year eve fireworks celebration'),
-  T('holi', 'Holi', 'festival', { m: 3, d: 21, label: 'Feb–Mar' }, 2, 'Happy Holi', 'May your days be full of colour.', 0, fx('dot', ['#e84a8a', '#f4b23c', '#3fa5d9', '#5bbf6a', '#8a4fbf'], 'drift', 16), 'colours rang festival of colours'),
-  T('ramzan', 'Ramzan', 'festival', { m: 2, d: 8, label: 'Moves ~11 days earlier each year', lunar: true }, 30, 'Ramzan Mubarak', 'Wishing you a blessed, peaceful month.', 0, fx('star', ['#d9a441', '#f4c96a'], 'twinkle', 12), 'ramadan eid ul fitr iftar lantern'),
-  T('bakrid', 'Bakrid', 'festival', { m: 5, d: 16, label: 'Moves ~11 days earlier each year', lunar: true }, 3, 'Eid Mubarak', 'Blessings and peace on Bakrid.', 0, fx('star', ['#d9a441', '#4f7a3a'], 'twinkle', 12), 'eid al adha bakri id'),
-  T('sabarimala', 'Sabarimala season', 'festival', { m: 11, d: 16, label: 'Mid-Nov – mid-Jan' }, 62, 'Sabarimala season', 'Swamiye Saranam Ayyappa.', 0, fx('star', ['#f4b23c'], 'twinkle', 10), 'ayyappa mandala makaravilakku black veshti mala'),
-  T('ipl', 'IPL', 'sport', { m: 3, d: 22, label: 'Mar–May' }, 70, 'IPL season is here', 'Cheer your team on in style.', 0, fx('ball', ['#c0392b'], 'drift', 8), 'cricket t20 indian premier league'),
-  T('fifa', 'FIFA World Cup', 'sport', { m: 6, d: 11, label: 'Jun–Jul, every 4 years' }, 39, 'World Cup fever', 'Football season is here — game on!', 0, fx('football', ['#22303f'], 'drift', 8), 'football soccer world cup'),
-  T('isl', 'ISL', 'sport', { m: 9, d: 20, label: 'Sep–Mar' }, 180, 'ISL season is on', 'Back your club this season.', 0, fx('football', ['#22303f'], 'drift', 8), 'indian super league football kerala blasters chennaiyin'),
-  T('halloween', 'Halloween', 'festival', { m: 10, d: 31, label: 'Oct 31' }, 3, 'Happy Halloween', 'A little spooky, a lot of fun.', 0, fx('bat', ['#5a3a6a', '#3a2a40'], 'drift', 8), 'pumpkin spooky bats'),
-  T('independence', 'Independence Day', 'day', { m: 8, d: 15, label: 'Aug 15' }, 2, 'Happy Independence Day', 'Jai Hind!', 0, fx('kite', ['#ff9933', '#138808', '#2c4a7a'], 'drift', 8), 'india flag tricolour august 15 kites'),
-  T('republic', 'Republic Day', 'day', { m: 1, d: 26, label: 'Jan 26' }, 2, 'Happy Republic Day', 'Proud of our nation and its Constitution.', 0, fx('petal', ['#ff9933', '#138808', '#ffffff'], 'fall'), 'india january 26 tricolour chakra'),
-  T('womensday', "Women's Day", 'day', { m: 3, d: 8, label: 'Mar 8' }, 1, "Happy Women's Day", 'Celebrating every woman, every day.', 0, fx('petal', ['#8a4fbf', '#e84a8a', '#f2a5bf'], 'fall', 12), 'international womens day march 8'),
-  T('mensday', "Men's Day", 'day', { m: 11, d: 19, label: 'Nov 19' }, 1, "Happy Men's Day", 'Celebrating the men in our lives.', 0, fx('star', ['#2c4a7a', '#d9a441'], 'twinkle', 10), 'international mens day november 19'),
-  T('childrensday', "Children's Day", 'day', { m: 11, d: 14, label: 'Nov 14' }, 1, "Happy Children's Day", 'Here’s to little smiles and big dreams.', 0, fx('balloon', ['#e3463a', '#f4b23c', '#3fa5d9', '#5bbf6a'], 'rise', 10), 'kids nehru november 14 bal diwas'),
-  T('mothersday', "Mother's Day", 'day', { rule: 'nth-sunday', m: 5, n: 2, label: '2nd Sunday of May' }, 1, "Happy Mother's Day", 'For the one who does it all — thank you, Amma.', 0, fx('heart', ['#e84a6a', '#f2a5bf'], 'rise', 10), 'amma mom mother'),
-  T('fathersday', "Father's Day", 'day', { rule: 'nth-sunday', m: 6, n: 3, label: '3rd Sunday of June' }, 1, "Happy Father's Day", 'To every Appa and Achan — thank you.', 0, fx('heart', ['#2c4a7a', '#9fb2cc'], 'rise', 10), 'appa achan dad father'),
-  T('teachersday', "Teachers' Day", 'day', { m: 9, d: 5, label: 'Sep 5' }, 1, "Happy Teachers' Day", 'Thank you to every teacher who lights the way.', 0, fx('star', ['#d9a441', '#2c4a7a'], 'twinkle', 10), 'teachers day september 5 radhakrishnan'),
-  T('summer', 'Summer', 'season', { m: 3, d: 1, label: 'Mar–May' }, 92, 'Hello, summer', 'Light cottons for sunny days.', 0, fx('dot', ['#f4d58a', '#f4b23c'], 'twinkle', 10), 'hot sunny vacation cotton'),
-  T('monsoon', 'Monsoon', 'season', { m: 6, d: 1, label: 'Jun–Sep' }, 120, 'Monsoon is here', 'Easy, quick-dry weaves for rainy days.', 0, fx('drop', ['#7fa9cf', '#3f86c6'], 'fall', 16), 'rain rainy season kalavarsham'),
-  T('winter', 'Winter', 'season', { m: 12, d: 1, label: 'Dec–Feb' }, 90, 'Winter wishes', 'Warm layers for cool evenings.', 0, fx('snow', ['#a9bfd1', '#c6d4e0'], 'fall'), 'cold mist'),
-  T('spring', 'Spring', 'season', { m: 2, d: 15, label: 'Feb–Mar' }, 45, 'Spring is here', 'Fresh colours for a fresh season.', 0, fx('petal', ['#f2a5bf', '#f7c6d6'], 'fall', 12), 'vasant blossom'),
-  T('autumn', 'Autumn', 'season', { m: 9, d: 23, label: 'Sep–Nov' }, 70, 'Hello, autumn', 'Rich, warm tones for the season.', 0, fx('leaf', ['#d6651f', '#c8932f', '#a3302a'], 'fall', 12), 'fall leaves'),
+  T('diwali', 'Diwali', 'festival', { m: 10, d: 29, label: 'Oct–Nov' }, 5, 'Happy Diwali', 'May your home glow with light and joy.', 0, 'deepavali lights diya lamp'),
+  T('karthigai', 'Karthigai Deepam', 'festival', { m: 11, d: 25, label: 'Nov–Dec' }, 3, 'Happy Karthigai Deepam', 'May rows of lamps light up your home.', 0, 'karthikai deepam thiruvannamalai lamp agal'),
+  T('pongal', 'Pongal', 'festival', { m: 1, d: 14, label: 'Mid-January' }, 4, 'Happy Pongal', 'Pongalo Pongal! A sweet, plentiful harvest to you.', 0, 'thai pongal sankranti harvest kolam sugarcane'),
+  T('onam', 'Onam', 'festival', { m: 9, d: 1, label: 'Aug–Sep' }, 10, 'Happy Onam', 'Onashamsakal from all of us.', 0, 'thiruvonam pookalam kerala athapookalam'),
+  T('vishu', 'Vishu', 'festival', { m: 4, d: 14, label: 'Apr 14–15' }, 2, 'Happy Vishu', 'A golden, prosperous year ahead.', 0, 'kani konna kerala new year'),
+  T('christmas', 'Christmas', 'festival', { m: 12, d: 25, label: 'Dec 25' }, 7, 'Merry Christmas', 'Warm wishes for a joyful season.', 0, 'xmas santa tree snow'),
+  T('newyear', 'New Year', 'festival', { m: 1, d: 1, label: 'Jan 1' }, 3, 'Happy New Year', 'Wishing you a bright year ahead.', 0, 'new year eve fireworks celebration'),
+  T('holi', 'Holi', 'festival', { m: 3, d: 21, label: 'Feb–Mar' }, 2, 'Happy Holi', 'May your days be full of colour.', 0, 'colours rang festival of colours'),
+  T('ramzan', 'Ramzan', 'festival', { m: 2, d: 8, label: 'Moves ~11 days earlier each year', lunar: true }, 30, 'Ramzan Mubarak', 'Wishing you a blessed, peaceful month.', 0, 'ramadan eid ul fitr iftar lantern'),
+  T('bakrid', 'Bakrid', 'festival', { m: 5, d: 16, label: 'Moves ~11 days earlier each year', lunar: true }, 3, 'Eid Mubarak', 'Blessings and peace on Bakrid.', 0, 'eid al adha bakri id'),
+  T('sabarimala', 'Sabarimala season', 'festival', { m: 11, d: 16, label: 'Mid-Nov – mid-Jan' }, 62, 'Sabarimala season', 'Swamiye Saranam Ayyappa.', 0, 'ayyappa mandala makaravilakku black veshti mala'),
+  T('ipl', 'IPL', 'sport', { m: 3, d: 22, label: 'Mar–May' }, 70, 'IPL season is here', 'Cheer your team on in style.', 0, 'cricket t20 indian premier league'),
+  T('fifa', 'FIFA World Cup', 'sport', { m: 6, d: 11, label: 'Jun–Jul, every 4 years' }, 39, 'World Cup fever', 'Football season is here — game on!', 0, 'football soccer world cup'),
+  T('isl', 'ISL', 'sport', { m: 9, d: 20, label: 'Sep–Mar' }, 180, 'ISL season is on', 'Back your club this season.', 0, 'indian super league football kerala blasters chennaiyin'),
+  T('halloween', 'Halloween', 'festival', { m: 10, d: 31, label: 'Oct 31' }, 3, 'Happy Halloween', 'A little spooky, a lot of fun.', 0, 'pumpkin spooky bats'),
+  T('independence', 'Independence Day', 'day', { m: 8, d: 15, label: 'Aug 15' }, 2, 'Happy Independence Day', 'Jai Hind!', 0, 'india flag tricolour august 15 kites'),
+  T('republic', 'Republic Day', 'day', { m: 1, d: 26, label: 'Jan 26' }, 2, 'Happy Republic Day', 'Proud of our nation and its Constitution.', 0, 'india january 26 tricolour chakra'),
+  T('womensday', "Women's Day", 'day', { m: 3, d: 8, label: 'Mar 8' }, 1, "Happy Women's Day", 'Celebrating every woman, every day.', 0, 'international womens day march 8'),
+  T('mensday', "Men's Day", 'day', { m: 11, d: 19, label: 'Nov 19' }, 1, "Happy Men's Day", 'Celebrating the men in our lives.', 0, 'international mens day november 19'),
+  T('childrensday', "Children's Day", 'day', { m: 11, d: 14, label: 'Nov 14' }, 1, "Happy Children's Day", 'Here’s to little smiles and big dreams.', 0, 'kids nehru november 14 bal diwas'),
+  T('mothersday', "Mother's Day", 'day', { rule: 'nth-sunday', m: 5, n: 2, label: '2nd Sunday of May' }, 1, "Happy Mother's Day", 'For the one who does it all — thank you, Amma.', 0, 'amma mom mother'),
+  T('fathersday', "Father's Day", 'day', { rule: 'nth-sunday', m: 6, n: 3, label: '3rd Sunday of June' }, 1, "Happy Father's Day", 'To every Appa and Achan — thank you.', 0, 'appa achan dad father'),
+  T('teachersday', "Teachers' Day", 'day', { m: 9, d: 5, label: 'Sep 5' }, 1, "Happy Teachers' Day", 'Thank you to every teacher who lights the way.', 0, 'teachers day september 5 radhakrishnan'),
+  T('summer', 'Summer', 'season', { m: 3, d: 1, label: 'Mar–May' }, 92, 'Hello, summer', 'Light cottons for sunny days.', 0, 'hot sunny vacation cotton'),
+  T('monsoon', 'Monsoon', 'season', { m: 6, d: 1, label: 'Jun–Sep' }, 120, 'Monsoon is here', 'Easy, quick-dry weaves for rainy days.', 0, 'rain rainy season kalavarsham'),
+  T('winter', 'Winter', 'season', { m: 12, d: 1, label: 'Dec–Feb' }, 90, 'Winter wishes', 'Warm layers for cool evenings.', 0, 'cold mist'),
+  T('spring', 'Spring', 'season', { m: 2, d: 15, label: 'Feb–Mar' }, 45, 'Spring is here', 'Fresh colours for a fresh season.', 0, 'vasant blossom'),
+  T('autumn', 'Autumn', 'season', { m: 9, d: 23, label: 'Sep–Nov' }, 70, 'Hello, autumn', 'Rich, warm tones for the season.', 0, 'fall leaves'),
 ];
 
 export const THEME_IDS = new Set(THEMES.map((t) => t.id));
