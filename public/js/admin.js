@@ -13,7 +13,7 @@ let offersAdmin;
 let themesAdmin;
 let orderFilter = '';
 const ORDER_LABEL = { new: 'New', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
-const waLink = (num) => `https://wa.me/${String(num).replace(/\D/g, '')}`;
+const telLink = (num) => `tel:+${String(num).replace(/\D/g, '')}`;
 
 async function loadOrders() {
   const box = app.querySelector('#orders');
@@ -22,7 +22,7 @@ async function loadOrders() {
     box.innerHTML = orders.length ? orders.map((o) => `<article class="a-order st-${o.status}">
       <div>
         <h3>${o.ref} <span class="status s-${o.status}">${ORDER_LABEL[o.status]}</span><span class="muted" style="font-weight:500">${new Date(o.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></h3>
-        <div class="who"><b>${esc(o.name)}</b> · <a href="${waLink(o.whatsapp)}" target="_blank" rel="noopener">${icons.whatsapp}${esc(o.whatsapp)}</a></div>
+        <div class="who"><b>${esc(o.name)}</b> · <a href="${telLink(o.whatsapp)}">${icons.phone}${esc(o.whatsapp)}</a></div>
         <p class="addr">${esc(o.address)}</p>
         ${o.note ? `<p class="addr"><b>Note:</b> ${esc(o.note)}</p>` : ''}
       </div>
@@ -54,8 +54,8 @@ async function loadStats() {
       wa.hidden = false;
       wa.classList.toggle('on', Boolean(s.whatsappAlerts));
       wa.innerHTML = s.whatsappAlerts
-        ? `${icons.whatsapp}<span><b>WhatsApp alerts are on.</b> You get a message for every new order.</span><button type="button" class="btn btn-sm" data-wa-test>Send test alert</button>`
-        : `${icons.whatsapp}<span><b>WhatsApp alerts are off.</b> Add your WhatsApp settings to <code>.env</code> to get a message for every new order (see README).</span>`;
+        ? `${icons.whatsapp}<span><b>WhatsApp alerts are on.</b> You get a message for every new order and every status change.</span><button type="button" class="btn btn-sm" data-wa-test>Send test alert</button>`
+        : `${icons.whatsapp}<span><b>WhatsApp alerts are off.</b> Add the WhatsApp settings to your server's variables to get a message for every new order and status change (see README).</span>`;
     }
   } catch { /* stats are optional */ }
 }

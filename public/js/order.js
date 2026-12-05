@@ -23,8 +23,6 @@ function trackerHTML(o) {
 function render() {
   const o = order;
   const savings = o.mrpTotal - o.total;
-  const chatCustomer = `https://wa.me/${digits(o.whatsapp)}?text=${encodeURIComponent(`Hello ${o.name}, this is Saraswathi Cloth about your order ${o.ref} (${fmtPrice(o.total)}).`)}`;
-  const chatStore = `https://wa.me/${digits(STORE.tel)}?text=${encodeURIComponent(`Hello Saraswathi Cloth, I have a question about my order ${o.ref}.`)}`;
   document.title = `${o.ref} · Saraswathi Cloth`;
   app.innerHTML = `
   <div class="print-store"><b>Saraswathi Cloth</b><span>${esc(STORE.address)} · ${esc(STORE.phone)} · ${esc(STORE.email)}</span></div>
@@ -64,7 +62,7 @@ function render() {
         <h2>Delivery details</h2>
         <dl class="od-dl">
           <dt>Name</dt><dd>${esc(o.name)}</dd>
-          <dt>WhatsApp</dt><dd><a href="https://wa.me/${digits(o.whatsapp)}" target="_blank" rel="noopener">${esc(o.whatsapp)}</a></dd>
+          <dt>WhatsApp</dt><dd><a href="tel:+${digits(o.whatsapp)}">${esc(o.whatsapp)}</a></dd>
           <dt>Address</dt><dd class="pre">${esc(o.address)}</dd>
           ${o.note ? `<dt>Note</dt><dd class="pre">${esc(o.note)}</dd>` : ''}
           ${admin && o.account ? `<dt>Account</dt><dd>${esc(o.account.name)}<br><span class="muted">${esc(o.account.email)}</span></dd>` : ''}
@@ -74,14 +72,13 @@ function render() {
       ${admin ? `<section class="od-card no-print">
         <h2>Manage</h2>
         <label class="field"><span>Status</span><select class="input" data-status>${Object.entries(LABEL).map(([k, l]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${k === 'new' ? 'New' : l}</option>`).join('')}</select></label>
-        <a class="btn btn-wa" style="width:100%" href="${esc(chatCustomer)}" target="_blank" rel="noopener">${icons.whatsapp} Message ${esc(o.name.split(' ')[0])} on WhatsApp</a>
         <h3 class="od-sub">History</h3>
         <ul class="od-history">${o.events.slice().reverse().map((e) => `<li><span class="status s-${e.status}">${LABEL[e.status]}</span><span class="muted">${fmt(e.at)}</span></li>`).join('')}</ul>
       </section>` : `<section class="od-card no-print">
         <h2>Need help?</h2>
-        <p class="muted" style="margin:0 0 12px">We'll message you on WhatsApp about this order. You can also reach us directly.</p>
-        <a class="btn btn-wa" style="width:100%" href="${esc(chatStore)}" target="_blank" rel="noopener">${icons.whatsapp} Message the store</a>
-        <p class="fine" style="margin-top:10px"><a href="${STORE.tel}">${STORE.phone}</a> · <a href="mailto:${STORE.email}">${STORE.email}</a></p>
+        <p class="muted" style="margin:0 0 12px">We'll contact you about this order. You can also reach us directly.</p>
+        <a class="btn btn-primary" style="width:100%" href="${STORE.tel}">${icons.phone} Call ${STORE.phone}</a>
+        <p class="fine" style="margin-top:10px"><a href="mailto:${STORE.email}">${STORE.email}</a></p>
       </section>`}
     </aside>
   </div><div class="od-spacer"></div>`;

@@ -23,15 +23,23 @@ Sign-in is **Google only**. Until `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` ar
 5. Copy the **Client ID** and **Client secret** immediately — Google shows the full secret only once.
 6. Put them in `.env` with `ADMIN_EMAILS=<your Gmail>` and restart. Redirect URI changes can take from 5 minutes to a few hours to apply.
 
-## WhatsApp alerts for new orders
+## WhatsApp alerts
 
-Every new order can send a WhatsApp message to the owner (`OWNER_WHATSAPP`, default 94464 37399) with the items, total, customer's WhatsApp number, address and a link to the order. Choose a provider in `.env` (see `.env.example`):
+The only WhatsApp feature is a private alert to the owner's own WhatsApp (`OWNER_WHATSAPP`) — for every **new order**
+(items, total, customer, address, link) and every **order status change** (new status, who changed it, link).
+Nothing is ever sent to shoppers.
 
-- **CallMeBot** (free, personal use): get the activation number from [their setup page](https://www.callmebot.com/blog/free-api-whatsapp-messages/) (hidden while the bot is full), send it *“I allow callmebot to send me messages”* from the number that should receive alerts, put the API key it replies with in `CALLMEBOT_APIKEY`, and set `WHATSAPP_NOTIFY=callmebot`.
-- **WhatsApp Business Cloud API** (official): set `WHATSAPP_NOTIFY=meta`, `WHATSAPP_PHONE_NUMBER_ID`, a permanent `WHATSAPP_TOKEN` (system user with `business_management`, `whatsapp_business_messaging`, `whatsapp_business_management`), and an approved **Utility** template in `WHATSAPP_TEMPLATE` whose body has one variable, e.g. `New order on Saraswathi Cloth: {{1}}` — the whole order summary is sent as that variable. Free-form text only arrives within 24 hours of the owner messaging the business number, so the template is what makes alerts reliable. `hello_world` / `en_US` works for a first connection test.
-- `WHATSAPP_NOTIFY=log` just prints the alert in the server console (for testing).
+Alerts go through Meta's WhatsApp Cloud API. Meta's free **test number** can be the sender, and the owner's personal
+number is added as a verified recipient (up to 5). Set these server variables (see `.env.example`):
 
-Restart the server after editing `.env`. Admin → Orders shows whether alerts are on and has a **Send test alert** button. A failed alert never blocks the order — it's logged in the server console.
+- `WHATSAPP_NOTIFY=meta`, `OWNER_WHATSAPP`, `WHATSAPP_PHONE_NUMBER_ID`, and a permanent `WHATSAPP_TOKEN`
+  (system user with `whatsapp_business_messaging` and `whatsapp_business_management`).
+- Two approved **Utility** templates with one body variable each: `new_order_alert` (`WHATSAPP_TEMPLATE`) and
+  `order_status_alert` (`WHATSAPP_STATUS_TEMPLATE`), language `en` (`WHATSAPP_TEMPLATE_LANG`).
+- `WHATSAPP_NOTIFY=log` just prints the alerts in the server console (for testing).
+
+Admin → Orders shows whether alerts are on and has a **Send test alert** button. A failed alert never blocks an order
+or a status change — it's logged in the server console.
 
 ## Pages
 

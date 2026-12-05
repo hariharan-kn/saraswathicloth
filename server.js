@@ -449,7 +449,6 @@ app.delete('/api/collections/:cid/items/:id', requireUser, ownCollection, requir
 });
 
 // ---------- cart + orders (no online payment: the store confirms on WhatsApp) ----------
-const STORE_WHATSAPP = '919446437399';
 const ORDER_STATUSES = ['new', 'confirmed', 'completed', 'cancelled'];
 const MAX_QTY = 20;
 
@@ -544,71 +543,76 @@ function orderView(o, { forAdmin = false } = {}) {
   return view;
 }
 
-// ---------- WhatsApp alert to the store owner ----------
-// Providers: "callmebot" (free, for a personal number), "meta" (WhatsApp Business Cloud API), or "log" (print only, for testing).
+// ---------- WhatsApp alerts to the store owner (new orders + order status changes) ----------
+// Sent through Meta's WhatsApp Cloud API with approved Utility templates that each take ONE body variable.
+// WHATSAPP_NOTIFY=meta turns alerts on; "log" only prints them in the server console (for local testing).
 const NOTIFY = {
   provider: (process.env.WHATSAPP_NOTIFY || '').toLowerCase(),
-  to: (process.env.OWNER_WHATSAPP || '919446437399').replace(/\D/g, ''),
-  callmebotKey: process.env.CALLMEBOT_APIKEY || '',
-  metaToken: process.env.WHATSAPP_TOKEN || '',
-  metaPhoneId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
-  metaTemplate: process.env.WHATSAPP_TEMPLATE || '',
-  metaLang: process.env.WHATSAPP_TEMPLATE_LANG || 'en',
-  metaVersion: process.env.WHATSAPP_API_VERSION || 'v26.0',
-  metaBase: (process.env.WHATSAPP_API_BASE || 'https://graph.facebook.com').replace(/\/$/, ''),
+  to: (process.env.OWNER_WHATSAPP || '').replace(/\D/g, ''),
+  token: process.env.WHATSAPP_TOKEN || '',
+  phoneId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
+  orderTemplate: process.env.WHATSAPP_TEMPLATE || 'new_order_alert',
+  statusTemplate: process.env.WHATSAPP_STATUS_TEMPLATE || 'order_status_alert',
+  lang: process.env.WHATSAPP_TEMPLATE_LANG || 'en',
+  version: process.env.WHATSAPP_API_VERSION || 'v26.0',
+  base: (process.env.WHATSAPP_API_BASE || 'https://graph.facebook.com').replace(/\/$/, ''),
 };
-const notifyReady = () => (NOTIFY.provider === 'log')
-  || (NOTIFY.provider === 'callmebot' && NOTIFY.callmebotKey && NOTIFY.to)
-  || (NOTIFY.provider === 'meta' && NOTIFY.metaToken && NOTIFY.metaPhoneId && NOTIFY.to);
+const notifyReady = () => (NOTIFY.provider === 'log' && NOTIFY.to)
+  || (NOTIFY.provider === 'meta' && NOTIFY.token && NOTIFY.phoneId && NOTIFY.to);
 
+const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 function orderAlertText(o) {
-  const lines = o.items.map((i) => `• ${i.name}${i.variant ? ` (${i.variant})` : ''} × ${i.qty} = ₹${(i.price * i.qty).toLocaleString('en-IN')}`);
+  const lines = o.items.map((i) => `• ${i.name}${i.variant ? ` (${i.variant})` : ''} × ${i.qty} = ${rupees(i.price * i.qty)}`);
   return [
-    `🛍️ New order ${o.ref} — ₹${o.total.toLocaleString('en-IN')}`,
+    `🛍️ New order ${o.ref} — ${rupees(o.total)}`,
     ...lines,
-    `Customer: ${o.name} · WhatsApp ${o.whatsapp}`,
+    `Customer: ${o.name} · ${o.whatsapp}`,
     `Address: ${o.address}`,
     o.note ? `Note: ${o.note}` : '',
     `Open: ${BASE_URL}/order?id=${o.id}`,
   ].filter(Boolean).join('\n');
 }
+const STATUS_WORDS = { new: 'New', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
+function statusAlertText(o, from, by) {
+  return [
+    `📦 Order ${o.ref} is now ${STATUS_WORDS[o.status]} (was ${STATUS_WORDS[from]})`,
+    `${rupees(o.total)} · ${o.name}`,
+    by ? `Changed by ${by}` : '',
+    `Open: ${BASE_URL}/order?id=${o.id}`,
+  ].filter(Boolean).join('\n');
+}
 
-async function notifyOwner(o) {
+async function sendAlert(text, template, label) {
   if (!notifyReady()) return { sent: false, reason: 'not configured' };
-  const text = orderAlertText(o);
   try {
     if (NOTIFY.provider === 'log') {
-      console.log(`[whatsapp alert → +${NOTIFY.to}]\n${text}`);
-    } else if (NOTIFY.provider === 'callmebot') {
-      const url = `https://api.callmebot.com/whatsapp.php?${new URLSearchParams({ phone: '+' + NOTIFY.to, text, apikey: NOTIFY.callmebotKey })}`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-      const body = await r.text();
-      if (!r.ok || /error|invalid|not/i.test(body.slice(0, 300)) && !/queued|sent/i.test(body)) throw new Error(`CallMeBot: ${r.status} ${body.replace(/<[^>]+>/g, ' ').trim().slice(0, 160)}`);
-    } else if (NOTIFY.provider === 'meta') {
-      // Template params go on one line; 'hello_world' (Meta's sample) takes no params.
+      console.log(`[whatsapp alert → +${NOTIFY.to} · ${template}]\n${text}`);
+    } else {
+      // Template variables can't contain line breaks, so the summary goes on one line.
       const oneLine = text.replace(/\s*\n\s*/g, ' · ').replace(/\s{2,}/g, ' ').slice(0, 1000);
-      const message = NOTIFY.metaTemplate
-        ? { type: 'template', template: { name: NOTIFY.metaTemplate, language: { code: NOTIFY.metaLang },
-            ...(NOTIFY.metaTemplate === 'hello_world' ? {} : { components: [{ type: 'body', parameters: [{ type: 'text', text: oneLine }] }] }) } }
-        : { type: 'text', text: { body: text } };
-      const r = await fetch(`${NOTIFY.metaBase}/${NOTIFY.metaVersion}/${NOTIFY.metaPhoneId}/messages`, {
+      const r = await fetch(`${NOTIFY.base}/${NOTIFY.version}/${NOTIFY.phoneId}/messages`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${NOTIFY.metaToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '+' + NOTIFY.to, ...message }),
+        headers: { Authorization: `Bearer ${NOTIFY.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp', recipient_type: 'individual', to: '+' + NOTIFY.to, type: 'template',
+          template: { name: template, language: { code: NOTIFY.lang }, components: [{ type: 'body', parameters: [{ type: 'text', text: oneLine }] }] },
+        }),
         signal: AbortSignal.timeout(15000),
       });
       if (!r.ok) throw new Error(`WhatsApp Cloud API: ${r.status} ${(await r.text()).slice(0, 200)}`);
     }
     return { sent: true };
   } catch (err) {
-    console.error(`WhatsApp alert for ${o.ref} failed:`, err.message);
+    console.error(`WhatsApp alert (${label}) failed:`, err.message);
     return { sent: false, reason: err.message };
   }
 }
+const notifyNewOrder = (o) => sendAlert(orderAlertText(o), NOTIFY.orderTemplate, `new order ${o.ref}`);
+const notifyStatus = (o, from, by) => sendAlert(statusAlertText(o, from, by), NOTIFY.statusTemplate, `status ${o.ref}`);
 
 const orderLimit = [
-  rateLimit('orders-hour', { max: 5, windowMs: 60 * 60_000, key: byUser, message: 'You have placed several orders recently — please wait a while, or message us on WhatsApp.' }),
-  rateLimit('orders-day', { max: 15, windowMs: 24 * 60 * 60_000, key: byUser, message: 'Daily order limit reached — please message us on WhatsApp.' }),
+  rateLimit('orders-hour', { max: 5, windowMs: 60 * 60_000, key: byUser, message: 'You have placed several orders recently — please wait a while, or call us.' }),
+  rateLimit('orders-day', { max: 15, windowMs: 24 * 60 * 60_000, key: byUser, message: 'Daily order limit reached — please call us to order more.' }),
 ];
 app.post('/api/orders', requireUser, ...orderLimit, (req, res) => {
   const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
@@ -637,10 +641,8 @@ app.post('/api/orders', requireUser, ...orderLimit, (req, res) => {
     return Number(lastInsertRowid);
   });
   const order = orderView(db.prepare('SELECT * FROM orders WHERE id = ?').get(id));
-  notifyOwner(order); // fire-and-forget: the shopper never waits on WhatsApp
-  const lines = order.items.map((i) => `• ${i.name}${i.variant ? ` (${i.variant})` : ''} × ${i.qty} — ₹${(i.price * i.qty).toLocaleString('en-IN')}`);
-  const text = [`Hello Saraswathi Cloth, I placed order ${order.ref}:`, ...lines, `Total: ₹${order.total.toLocaleString('en-IN')}`, `Name: ${order.name}`, `Address: ${order.address}`].join('\n');
-  res.status(201).json({ order, whatsappUrl: `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}` });
+  notifyNewOrder(order); // fire-and-forget: the shopper never waits on WhatsApp
+  res.status(201).json({ order });
 });
 
 // One order in full — its buyer or an admin.
@@ -674,13 +676,15 @@ app.patch('/api/admin/orders/:oid', requireUser, requireAdmin, (req, res) => {
     db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?').run(status, now, id);
     db.prepare('INSERT INTO order_events (order_id, status, at) VALUES (?, ?, ?)').run(id, status, now);
   }
-  res.json({ order: orderView(db.prepare('SELECT * FROM orders WHERE id = ?').get(id), { forAdmin: true }) });
+  const order = orderView(db.prepare('SELECT * FROM orders WHERE id = ?').get(id), { forAdmin: true });
+  if (cur.status !== status) notifyStatus(order, cur.status, req.user.name || req.user.email); // fire-and-forget
+  res.json({ order });
 });
 
 app.post('/api/admin/notify-test', requireUser, requireAdmin, async (_req, res) => {
   if (!notifyReady()) return res.status(400).json({ error: 'WhatsApp alerts are not set up yet' });
   const demo = { id: 0, ref: 'SCO-TEST', total: 1234, name: 'Test customer', whatsapp: '+910000000000', address: 'This is a test alert from your website', note: '', items: [{ name: 'Sample item', variant: '', qty: 1, price: 1234 }] };
-  const r = await notifyOwner(demo);
+  const r = await notifyNewOrder(demo);
   r.sent ? res.json({ ok: true }) : res.status(502).json({ error: r.reason });
 });
 
@@ -1153,7 +1157,7 @@ app.use((err, _req, res, _next) => {
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { db.close(); } catch { /* already closed */ } process.exit(0); });
 
 app.listen(PORT, () => {
-  console.log(`WhatsApp order alerts: ${notifyReady() ? `${NOTIFY.provider} → +${NOTIFY.to}` : 'off (set WHATSAPP_NOTIFY in .env)'}`);
+  console.log(`WhatsApp alerts (new orders + status changes): ${notifyReady() ? `${NOTIFY.provider} → +${NOTIFY.to} (templates ${NOTIFY.orderTemplate}, ${NOTIFY.statusTemplate})` : 'off (set WHATSAPP_NOTIFY in .env)'}`);
   console.log(`Saraswathi Cloth running at ${BASE_URL}`);
   console.log(GOOGLE_ENABLED ? `Google sign-in: enabled (redirect URI ${REDIRECT_URI})` : 'Google sign-in: NOT configured — set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env');
   if (DEV_LOGIN) console.log('Developer test sign-in is ON at /auth/dev (DEV_LOGIN=1)');

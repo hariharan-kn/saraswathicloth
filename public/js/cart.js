@@ -70,15 +70,14 @@ function render() {
   ${ordersHTML()}<div style="height:60px"></div>`;
 }
 
-function renderPlaced(order, whatsappUrl) {
+function renderPlaced(order) {
   app.innerHTML = `<div class="placed">
     <div class="icon-lg ok">${icons.check}</div>
     <h1>Order placed!</h1>
     <p>Your order <b>${order.ref}</b> for <b>${fmtPrice(order.total)}</b> has reached Saraswathi Cloth.
       We'll message you on WhatsApp at <b>${esc(order.whatsapp)}</b> to confirm availability, delivery and payment.</p>
     <div class="placed-actions">
-      <a class="btn btn-wa" href="${esc(whatsappUrl)}" target="_blank" rel="noopener">${icons.whatsapp} Also send it to us on WhatsApp</a>
-      <a class="btn" href="/order?id=${order.id}">View order details</a>
+      <a class="btn btn-primary" href="/order?id=${order.id}">View order details</a>
       <a class="btn btn-ghost" href="/#collection">Continue browsing</a>
     </div>
     <p class="muted fine">Questions? Call <a href="${STORE.tel}">${STORE.phone}</a> or email <a href="mailto:${STORE.email}">${STORE.email}</a>.</p>
@@ -122,11 +121,11 @@ app.addEventListener('submit', async (e) => {
   const btn = f.querySelector('.co-submit');
   btn.disabled = true;
   try {
-    const { order, whatsappUrl } = await api('/api/orders', { method: 'POST', body });
+    const { order } = await api('/api/orders', { method: 'POST', body });
     setCartCount(0);
     orders.unshift(order);
     cart = { items: [], count: 0, subtotal: 0, mrpTotal: 0 };
-    renderPlaced(order, whatsappUrl);
+    renderPlaced(order);
   } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
 });
 

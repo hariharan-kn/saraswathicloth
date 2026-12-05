@@ -661,8 +661,6 @@ select.input { appearance: none; background: var(--surface) url("data:image/svg+
 .icon-lg .i { width: 28px; height: 28px; }
 .icon-lg.ok { background: #eef3e6; color: var(--leaf); }
 .placed-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 22px 0 10px; }
-.btn-wa { background: #1f8f4e; border-color: #1f8f4e; color: #fff; }
-.btn-wa:hover { background: #18743f; border-color: #18743f; }
 .placed .fine a { color: var(--accent-2); }
 
 /* admin orders */
