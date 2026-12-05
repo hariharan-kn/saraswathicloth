@@ -129,6 +129,24 @@ CREATE TABLE IF NOT EXISTS offer_products (
   PRIMARY KEY (offer_id, product_id)
 );
 
+CREATE TABLE IF NOT EXISTS themes (
+  id TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  starts_on TEXT,
+  ends_on TEXT,
+  message TEXT NOT NULL DEFAULT '',
+  effects INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS daily_stats (
+  day TEXT NOT NULL,
+  metric TEXT NOT NULL,
+  ref INTEGER NOT NULL DEFAULT 0,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, metric, ref)
+);
+
 CREATE TABLE IF NOT EXISTS collection_items (
   collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
   product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,

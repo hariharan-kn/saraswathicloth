@@ -1,3 +1,4 @@
+import { mountThemeEffects } from './themes.js';
 import { scrollToSection, coverHTML, priceHTML, api, initHeader, fillIcons, icons, esc, fmtPrice, debounce, cardHTML, bindCards, remember, openProduct, openLogin, state, plural, fail } from './common.js';
 
 const $ = (s) => document.querySelector(s);
@@ -446,6 +447,7 @@ function bind() {
   fillIcons();
   $('#year').textContent = new Date().getFullYear();
   await initHeader('home');
+  mountThemeEffects(document.querySelector('.hero'), state.activeThemes);
   try { meta = await api('/api/meta'); } catch (e) { return fail(e); }
   renderFilters();
   renderCats();
@@ -453,5 +455,5 @@ function bind() {
   renderHero();
   await load({ push: false });
   if (location.hash) scrollToSection(location.hash);
-  else if (location.search) scrollToSection('#collection');
+  else if ([...new URLSearchParams(location.search).keys()].some((k) => k !== 'theme')) scrollToSection('#collection');
 })();

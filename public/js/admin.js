@@ -1,4 +1,5 @@
 import { createOffersAdmin } from './admin-offers.js';
+import { createThemesAdmin } from './admin-themes.js';
 import { shrinkImage, api, initHeader, icons, esc, fmtPrice, priceHTML, modal, confirmDialog, toast, fail, signInUrl, googleG, state, debounce } from './common.js';
 
 const app = document.getElementById('app');
@@ -9,6 +10,7 @@ let all = [];
 let filter = '';
 const picked = new Set(); // catalogue bulk selection
 let offersAdmin;
+let themesAdmin;
 let orderFilter = '';
 const ORDER_LABEL = { new: 'New', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
 const waLink = (num) => `https://wa.me/${String(num).replace(/\D/g, '')}`;
@@ -364,9 +366,10 @@ async function remove(p) {
     return;
   }
   app.innerHTML = `<div class="admin-head"><div><span class="eyebrow">Admin</span><h1>Saraswathi Cloth</h1></div>
-      <button class="btn btn-primary" id="new">${icons.plus} New product</button></div>
+      <div class="admin-head-actions"><a class="btn" href="/analytics">${icons.chart} Analytics</a><button class="btn btn-primary" id="new">${icons.plus} New product</button></div></div>
     <div class="stats-row" id="stats"></div>
-    <nav class="admin-tabs"><button type="button" data-atab="catalogue" class="on">Catalogue</button><button type="button" data-atab="offers">Offers <span class="badge soft" data-live-count hidden></span></button><button type="button" data-atab="orders">Orders <span class="badge" data-new-count hidden></span></button></nav>
+    <nav class="admin-tabs"><button type="button" data-atab="catalogue" class="on">Catalogue</button><button type="button" data-atab="offers">Offers <span class="badge soft" data-live-count hidden></span></button><button type="button" data-atab="orders">Orders <span class="badge" data-new-count hidden></span></button><button type="button" data-atab="themes">Themes <span class="badge soft" data-theme-count hidden></span></button></nav>
+    <section data-pane-tab="themes" hidden></section>
     <section data-pane-tab="orders" hidden>
       <div class="alert-banner" id="wa-banner" hidden></div>
       <div class="toolbar"><div class="chips" id="ostatus">${['', 'new', 'confirmed', 'completed', 'cancelled'].map((st) => `<button type="button" class="chip ${st === '' ? 'on' : ''}" data-st="${st}">${st ? ORDER_LABEL[st] : 'All'}</button>`).join('')}</div></div>
@@ -389,11 +392,12 @@ async function remove(p) {
     app.querySelectorAll('[data-pane-tab]').forEach((x) => { x.hidden = x.dataset.paneTab !== b.dataset.atab; });
     history.replaceState(null, '', b.dataset.atab === 'catalogue' ? '/admin' : `/admin#${b.dataset.atab}`);
     const nb = app.querySelector('#new');
-    nb.hidden = b.dataset.atab === 'orders';
+    nb.hidden = b.dataset.atab === 'orders' || b.dataset.atab === 'themes';
     nb.innerHTML = `${icons.plus} ${b.dataset.atab === 'offers' ? 'New offer' : 'New product'}`;
     nb.dataset.kind = b.dataset.atab;
     if (b.dataset.atab === 'orders') loadOrders();
     if (b.dataset.atab === 'offers') offersAdmin.load().catch(fail);
+    if (b.dataset.atab === 'themes') themesAdmin.load().catch(fail);
   });
   app.querySelector('#wa-banner').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-wa-test]');
@@ -457,7 +461,15 @@ async function remove(p) {
     else if (e.target.closest('[data-del]')) remove(p);
     else if (e.target.closest('[data-edit]')) openForm(p);
   });
-  await Promise.all([loadProducts(), loadStats(), offersAdmin.load().catch(fail)]);
+  themesAdmin = createThemesAdmin({
+    app,
+    onChange: () => {
+      const n = themesAdmin.liveCount();
+      const badge = app.querySelector('[data-theme-count]');
+      badge.textContent = `${n} on`; badge.hidden = !n;
+    },
+  });
+  await Promise.all([loadProducts(), loadStats(), offersAdmin.load().catch(fail), themesAdmin.load().catch(fail)]);
   const tab = location.hash.slice(1);
-  if (tab === 'orders' || tab === 'offers') app.querySelector(`[data-atab=${tab}]`).click();
+  if (['orders', 'offers', 'themes'].includes(tab)) app.querySelector(`[data-atab=${tab}]`).click();
 })();

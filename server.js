@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, tx, seedIfEmpty, DATA_DIR, STORAGE_TEMPORARY } from './db.js';
+import { THEME_IDS } from './public/js/theme-catalogue.js';
 import { garmentSvg, ART_KINDS } from './art.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -338,6 +339,15 @@ function requireProduct(req, res, next) {
   next();
 }
 
+// Anonymous daily counters for analytics (no personal data): page visits, product views, cart adds.
+// Admin activity is not counted.
+const bumpStat = (req, metric, ref = 0) => {
+  if (isAdmin(req.user)) return;
+  db.prepare('INSERT INTO daily_stats (day, metric, ref, n) VALUES (?, ?, ?, 1) ON CONFLICT(day, metric, ref) DO UPDATE SET n = n + 1').run(istDay(), metric, ref);
+};
+
+app.post('/api/products/:id/view', requireProduct, (req, res) => { bumpStat(req, 'product_view', req.productId); res.status(204).end(); });
+
 const savedCount = (uid) => db.prepare('SELECT COUNT(*) AS n FROM saves WHERE user_id = ?').get(uid).n;
 const ensureSaved = (uid, pid) => db.prepare('INSERT OR IGNORE INTO saves (user_id, product_id, created_at) VALUES (?, ?, ?)').run(uid, pid, Date.now());
 
@@ -490,6 +500,7 @@ app.post('/api/cart', requireUser, (req, res) => {
   const add = Math.max(1, Math.min(MAX_QTY, intId(req.body?.qty) || 1));
   db.prepare(`INSERT INTO cart_items (user_id, product_id, variant, qty, added_at) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(user_id, product_id, variant) DO UPDATE SET qty = MIN(${MAX_QTY}, qty + excluded.qty)`).run(req.user.id, t.p.id, t.variant, add, Date.now());
+  bumpStat(req, 'cart_add', t.p.id);
   res.json({ count: cartCount(req.user.id) });
 });
 
@@ -740,6 +751,97 @@ function validateProduct(b = {}) {
   };
 }
 
+// ---------- analytics ----------
+const DAY_MS = 864e5;
+const IST_MS = 5.5 * 3600_000;
+const istStart = (day) => Date.parse(`${day}T00:00:00Z`) - IST_MS; // ms at IST midnight of YYYY-MM-DD
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+app.get('/api/admin/analytics', requireUser, requireAdmin, (req, res) => {
+  const today = istDay();
+  const days = [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 0; // 0 = all time
+  const firstOrder = db.prepare('SELECT MIN(created_at) AS t FROM orders').get().t;
+  const firstStat = db.prepare('SELECT MIN(day) AS d FROM daily_stats').get().d;
+  const earliest = [firstOrder ? istDay(firstOrder) : null, firstStat].filter(Boolean).sort()[0] || today;
+  const from = days ? addDays(today, -(days - 1)) : earliest;
+  const span = Math.round((Date.parse(today) - Date.parse(from)) / DAY_MS) + 1;
+  const prevFrom = addDays(from, -span);
+  const t0 = istStart(from);
+  const tPrev = istStart(prevFrom);
+  const tEnd = istStart(addDays(today, 1));
+
+  const orders = db.prepare('SELECT id, status, total, created_at FROM orders WHERE created_at >= ? AND created_at < ?').all(tPrev, tEnd);
+  const cur = orders.filter((o) => o.created_at >= t0);
+  const prev = orders.filter((o) => o.created_at < t0);
+  const items = db.prepare(`SELECT oi.order_id, oi.product_id, oi.name, oi.price, oi.qty, o.status, o.created_at, p.category, p.in_stock
+    FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
+    WHERE o.created_at >= ? AND o.created_at < ?`).all(t0, tEnd);
+  const counted = (o) => o.status !== 'cancelled';
+  const stat = (metric, a, b) => db.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM daily_stats WHERE metric = ? AND day >= ? AND day <= ?').get(metric, a, b).n;
+  const newUsers = (a, b) => db.prepare('SELECT COUNT(*) AS n FROM users WHERE created_at >= ? AND created_at < ?').get(a, b).n;
+  const summary = (list, a, b, ta, tb) => {
+    const ok = list.filter(counted);
+    const revenue = ok.reduce((n, o) => n + o.total, 0);
+    return { revenue, orders: ok.length, aov: ok.length ? Math.round(revenue / ok.length) : 0, cancelled: list.length - ok.length,
+      visits: stat('pageview', a, b), productViews: stat('product_view', a, b), cartAdds: stat('cart_add', a, b), newShoppers: newUsers(ta, tb) };
+  };
+  const totals = summary(cur, from, today, t0, tEnd);
+  totals.itemsSold = items.filter(counted).reduce((n, i) => n + i.qty, 0);
+  const previous = summary(prev, prevFrom, addDays(from, -1), tPrev, t0);
+
+  // daily series
+  const byDay = new Map();
+  for (let d = from; d <= today; d = addDays(d, 1)) byDay.set(d, { day: d, revenue: 0, orders: 0, visits: 0, productViews: 0 });
+  for (const o of cur.filter(counted)) { const r = byDay.get(istDay(o.created_at)); if (r) { r.revenue += o.total; r.orders += 1; } }
+  for (const r of db.prepare("SELECT day, metric, SUM(n) AS n FROM daily_stats WHERE day >= ? AND day <= ? AND metric IN ('pageview', 'product_view') GROUP BY day, metric").all(from, today)) {
+    const row = byDay.get(r.day); if (row) row[r.metric === 'pageview' ? 'visits' : 'productViews'] = r.n;
+  }
+
+  const statusCounts = { new: 0, confirmed: 0, completed: 0, cancelled: 0 };
+  for (const o of cur) statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
+
+  // per-product
+  const views = new Map(db.prepare("SELECT ref, SUM(n) AS n FROM daily_stats WHERE metric = 'product_view' AND day >= ? AND day <= ? GROUP BY ref").all(from, today).map((r) => [r.ref, r.n]));
+  const adds = new Map(db.prepare("SELECT ref, SUM(n) AS n FROM daily_stats WHERE metric = 'cart_add' AND day >= ? AND day <= ? GROUP BY ref").all(from, today).map((r) => [r.ref, r.n]));
+  const saves = new Map(db.prepare('SELECT product_id, COUNT(*) AS n FROM saves GROUP BY product_id').all().map((r) => [r.product_id, r.n]));
+  const inCarts = new Map(db.prepare('SELECT product_id, SUM(qty) AS n FROM cart_items GROUP BY product_id').all().map((r) => [r.product_id, r.n]));
+  const products = db.prepare('SELECT id, name, category, image, in_stock FROM products').all();
+  const sold = new Map();
+  for (const i of items.filter(counted)) {
+    const key = i.product_id ?? `x:${i.name}`;
+    const r = sold.get(key) || { id: i.product_id, name: i.name, category: i.category || 'No longer in the shop', units: 0, revenue: 0 };
+    r.units += i.qty; r.revenue += i.price * i.qty;
+    sold.set(key, r);
+  }
+  const extra = (r) => ({ ...r, views: views.get(r.id) || 0, cartAdds: adds.get(r.id) || 0, saves: saves.get(r.id) || 0 });
+  const topProducts = [...sold.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10).map(extra);
+
+  const catMap = new Map();
+  for (const r of sold.values()) { const c = catMap.get(r.category) || { category: r.category, units: 0, revenue: 0 }; c.units += r.units; c.revenue += r.revenue; catMap.set(r.category, c); }
+  const categories = [...catMap.values()].sort((a, b) => b.revenue - a.revenue);
+
+  const interest = products.filter((p) => !sold.has(p.id))
+    .map((p) => ({ id: p.id, name: p.name, inStock: p.in_stock === 1, views: views.get(p.id) || 0, saves: saves.get(p.id) || 0, cartAdds: adds.get(p.id) || 0, inCarts: inCarts.get(p.id) || 0 }))
+    .filter((p) => p.views + p.saves + p.cartAdds + p.inCarts > 0)
+    .sort((a, b) => (b.saves * 3 + b.cartAdds * 3 + b.inCarts * 2 + b.views) - (a.saves * 3 + a.cartAdds * 3 + a.inCarts * 2 + a.views)).slice(0, 8);
+  const outOfStock = products.filter((p) => p.in_stock === 0)
+    .map((p) => ({ id: p.id, name: p.name, views: views.get(p.id) || 0, saves: saves.get(p.id) || 0, inCarts: inCarts.get(p.id) || 0 }))
+    .sort((a, b) => (b.saves + b.inCarts + b.views) - (a.saves + a.inCarts + a.views));
+
+  const offerRows = db.prepare('SELECT * FROM offers ORDER BY position, id').all().map((o) => {
+    const ids = new Set(db.prepare('SELECT product_id FROM offer_products WHERE offer_id = ?').all(o.id).map((r) => r.product_id));
+    const its = items.filter((i) => counted(i) && ids.has(i.product_id));
+    return { id: o.id, title: o.title, live: isLive(o), products: ids.size, units: its.reduce((n, i) => n + i.qty, 0), revenue: its.reduce((n, i) => n + i.price * i.qty, 0),
+      orders: new Set(its.map((i) => i.order_id)).size, views: [...ids].reduce((n, id) => n + (views.get(id) || 0), 0) };
+  });
+
+  const weekdays = [0, 0, 0, 0, 0, 0, 0]; // Mon..Sun, IST
+  for (const o of cur.filter(counted)) weekdays[(new Date(o.created_at + IST_MS).getUTCDay() + 6) % 7] += 1;
+
+  res.json({ range: { from, to: today, days: span, prevFrom }, trackingSince: firstStat, totals, previous, series: [...byDay.values()],
+    status: statusCounts, topProducts, categories, offers: offerRows, interest, outOfStock, weekdays });
+});
+
 app.get('/api/admin/stats', requireUser, requireAdmin, (_req, res) => {
   const n = (sql) => db.prepare(sql).get().n;
   res.json({
@@ -894,8 +996,43 @@ app.post(UPLOAD_PATH, requireUser, requireAdmin, rateLimit('upload', { max: 60, 
   res.status(201).json({ url: `/uploads/${file}` });
 });
 
+// ---------- festive themes ----------
+// Dates are compared in Indian time (the server may run in UTC).
+const istDay = (t = Date.now()) => new Date(t + 5.5 * 3600_000).toISOString().slice(0, 10);
+const themeLive = (r, today = istDay()) => r.enabled === 1 && (!r.starts_on || r.starts_on <= today) && (!r.ends_on || r.ends_on >= today);
+const themeView = (r) => ({ id: r.id, enabled: r.enabled === 1, startsOn: r.starts_on || '', endsOn: r.ends_on || '', message: r.message, effects: r.effects === 1, live: themeLive(r), updatedAt: r.updated_at });
+function activeThemes() {
+  return db.prepare('SELECT * FROM themes WHERE enabled = 1 ORDER BY updated_at DESC').all().filter((r) => themeLive(r))
+    .map((r) => ({ id: r.id, message: r.message, effects: r.effects === 1 }));
+}
+
+app.get('/api/admin/themes', requireUser, requireAdmin, (_req, res) => {
+  res.json({ themes: db.prepare('SELECT * FROM themes').all().filter((r) => THEME_IDS.has(r.id)).map(themeView), today: istDay() });
+});
+
+app.put('/api/admin/themes/:tid', requireUser, requireAdmin, (req, res) => {
+  const id = req.params.tid;
+  if (!THEME_IDS.has(id)) return res.status(404).json({ error: 'Unknown theme' });
+  const b = req.body || {};
+  const date = (v) => {
+    if (v === '' || v == null) return null;
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw new Error('Dates must be valid (YYYY-MM-DD)');
+    return v;
+  };
+  let startsOn, endsOn;
+  try { startsOn = date(b.startsOn); endsOn = date(b.endsOn); } catch (e) { return res.status(400).json({ error: e.message }); }
+  if (startsOn && endsOn && endsOn < startsOn) return res.status(400).json({ error: 'The end date is before the start date' });
+  const message = String(b.message ?? '').trim().slice(0, 120);
+  db.prepare(`INSERT INTO themes (id, enabled, starts_on, ends_on, message, effects, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, starts_on = excluded.starts_on, ends_on = excluded.ends_on,
+      message = excluded.message, effects = excluded.effects, updated_at = excluded.updated_at`)
+    .run(id, b.enabled ? 1 : 0, startsOn, endsOn, message, b.effects === false ? 0 : 1, Date.now());
+  res.json({ theme: themeView(db.prepare('SELECT * FROM themes WHERE id = ?').get(id)) });
+});
+
 // ---------- auth ----------
 app.get('/api/me', (req, res) => {
+  if (req.query.visit === '1') bumpStat(req, 'pageview');
   res.json({
     user: publicUser(req.user),
     isAdmin: isAdmin(req.user),
@@ -903,6 +1040,7 @@ app.get('/api/me', (req, res) => {
     cartCount: req.user ? cartCount(req.user.id) : 0,
     googleEnabled: GOOGLE_ENABLED,
     devLogin: DEV_LOGIN,
+    themes: activeThemes(),
   });
 });
 

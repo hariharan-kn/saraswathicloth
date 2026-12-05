@@ -78,3 +78,18 @@ Free-plan notes: the app sleeps after ~5–10 idle minutes (first visit then tak
 - Request bodies are limited to 100 KB, except admin photo uploads (8 MB, parsed only after the admin check). Uploads must really be PNG/JPEG/WEBP/GIF (checked by file signature).
 - Rate limits (per server instance, in memory): 120 writes/min per IP, 30 sign-in requests/10 min per IP, 5 orders/hour and 15/day per shopper, 60 photo uploads/hour per admin.
 - Secrets live only in `.env` / host variables — never commit them. If a key is ever shared, rotate it.
+
+## Festive themes
+
+Admin → **Themes** lists 28 festivals, sports seasons, special days and seasons (search, filter by type, sort by "coming up").
+Switching one on shows a small greeting in the bottom-left corner of every shop page, plus an optional light animation
+in the home page banner. Each theme can have its own message and optional *Show from / Until* dates, so it turns itself
+on and off. Several themes can be on at once; shoppers see them in turn. Preview any theme with `/?theme=<id>`
+(for example `/?theme=onam`). Themes live in `public/js/theme-catalogue.js`.
+
+## Analytics
+
+Admin → **Analytics** (`/analytics`) shows revenue, orders, average order value, visits, new shoppers, a daily chart,
+order status, revenue by category, best sellers, offers, busiest weekdays, popular-but-not-ordered pieces and
+out-of-stock pieces people still want. Visits, product views and add-to-cart counts are anonymous daily totals
+(no personal data, admins not counted), recorded from the day this feature was deployed.

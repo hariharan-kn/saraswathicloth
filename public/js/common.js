@@ -1,3 +1,4 @@
+import { resolveThemes, mountThemeWidget } from './themes.js';
 // Shared UI: header, auth, product cards, product modal, save-to-collection sheet, toasts.
 
 const svg = (body, cls = '') => `<svg viewBox="0 0 24 24" class="i ${cls}" aria-hidden="true">${body}</svg>`;
@@ -22,6 +23,7 @@ export const icons = {
   store: svg('<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8M10 20v-5h4v5"/>'),
   chevron: svg('<path d="m6 9 6 6 6-6"/>'),
   user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
+  chart: svg('<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>'),
   sparkle: svg('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
   mail: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>'),
   phone: svg('<path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5L16 14l4 1.5V19a1.5 1.5 0 0 1-1.6 1.5A16 16 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/>'),
@@ -105,7 +107,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 // ---------- state ----------
-export const state = { user: null, isAdmin: false, savedCount: 0, cartCount: 0, googleEnabled: false, devLogin: false };
+export const state = { user: null, isAdmin: false, savedCount: 0, cartCount: 0, googleEnabled: false, devLogin: false, themes: [], activeThemes: [] };
 export const products = new Map(); // id -> product (shared cache so all views stay in sync)
 export const remember = (list) => list.map((p) => { const cur = products.get(p.id); const merged = cur ? Object.assign(cur, p) : p; products.set(p.id, merged); return merged; });
 const emit = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
@@ -181,14 +183,16 @@ export function openLogin(reason = 'Sign in to save the pieces you love and sort
 
 const needUser = () => { if (state.user) return true; openLogin(); return false; };
 
-export async function loadMe() {
-  Object.assign(state, await api('/api/me'));
+export async function loadMe({ visit = false } = {}) {
+  Object.assign(state, await api(visit ? '/api/me?visit=1' : '/api/me'));
   return state;
 }
 
 // ---------- header ----------
 export async function initHeader(active = '') {
-  try { await loadMe(); } catch { /* offline: render signed-out header */ }
+  try { await loadMe({ visit: true }); } catch { /* offline: render signed-out header */ }
+  state.activeThemes = resolveThemes(state.themes);
+  if (active !== 'admin') mountThemeWidget(state.activeThemes);
   const el = document.getElementById('site-header');
   el.className = 'site-header';
   el.innerHTML = `<div class="container nav-wrap">
@@ -411,6 +415,7 @@ const SWATCH = { maroon: '#7d1f2a', gold: '#c9a227', 'off-white': '#f5efe0', cre
 const cheapestIdx = (p) => p.variants.reduce((best, v, i, a) => (v.price < a[best].price ? i : best), 0);
 
 export function openProduct(p, { extraActions = '' , onExtra } = {}) {
+  if (!state.isAdmin) api(`/api/products/${p.id}/view`, { method: 'POST' }).catch(() => {}); // anonymous view count
   const d = modal(`<div class="pm" data-pid="${p.id}">
     <button class="close-x" data-close aria-label="Close">${icons.close}</button>
     <div class="pm-media"><img src="${esc(p.image)}" alt="${esc(p.name)}"></div>

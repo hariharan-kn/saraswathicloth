@@ -27,6 +27,7 @@ function render() {
   const chatStore = `https://wa.me/${digits(STORE.tel)}?text=${encodeURIComponent(`Hello Saraswathi Cloth, I have a question about my order ${o.ref}.`)}`;
   document.title = `${o.ref} · Saraswathi Cloth`;
   app.innerHTML = `
+  <div class="print-store"><b>Saraswathi Cloth</b><span>${esc(STORE.address)} · ${esc(STORE.phone)} · ${esc(STORE.email)}</span></div>
   <div class="od-head">
     <a class="icon-btn" href="${admin ? '/admin#orders' : '/cart'}" aria-label="Back">${icons.back}</a>
     <div><span class="eyebrow">Order</span><h1>${o.ref}</h1><p class="muted">Placed ${fmt(o.createdAt)} · ${plural(o.count, 'item')}</p></div>
@@ -59,7 +60,7 @@ function render() {
     </section>
 
     <aside class="od-side">
-      <section class="od-card">
+      <section class="od-card od-delivery">
         <h2>Delivery details</h2>
         <dl class="od-dl">
           <dt>Name</dt><dd>${esc(o.name)}</dd>
@@ -83,7 +84,7 @@ function render() {
         <p class="fine" style="margin-top:10px"><a href="${STORE.tel}">${STORE.phone}</a> · <a href="mailto:${STORE.email}">${STORE.email}</a></p>
       </section>`}
     </aside>
-  </div><div style="height:60px"></div>`;
+  </div><div class="od-spacer"></div>`;
 }
 
 app.addEventListener('click', async (e) => {
